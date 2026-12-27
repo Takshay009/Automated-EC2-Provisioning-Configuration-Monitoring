@@ -17,3 +17,7 @@ output "instance_id" {
 output "web_url" {
   value = "http://${module.compute.public_ip}"
 }
+
+output "dashboard_name" {
+  value = module.monitoring.dashboard_name
+}
