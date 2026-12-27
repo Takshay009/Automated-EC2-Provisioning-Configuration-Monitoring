@@ -9,3 +9,11 @@ output "subnet_id" {
 output "security_group_id" {
   value = module.network.security_group_id
 }
+
+output "instance_id" {
+  value = module.compute.instance_id
+}
+
+output "web_url" {
+  value = "http://${module.compute.public_ip}"
+}
