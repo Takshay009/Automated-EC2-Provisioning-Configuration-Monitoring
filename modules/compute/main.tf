@@ -9,7 +9,8 @@ data "aws_ssm_parameter" "al2023" {
 
 # IAM role the server will use
 resource "aws_iam_role" "ec2" {
-  name = "${local.name_prefix}-ec2-role"
+  name        = "${local.name_prefix}-ec2-role"
+  description = "IAM role for ${local.name_prefix} EC2 instance (SSM Session Manager and CloudWatch Agent)"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -19,9 +20,11 @@ resource "aws_iam_role" "ec2" {
       Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
+
+  tags = { Name = "${local.name_prefix}-ec2-role" }
 }
 
-# Permission 1: send metrics and logs to CloudWatch
+# Permission 1: send metrics to CloudWatch (logs are not configured in user_data)
 resource "aws_iam_role_policy_attachment" "cloudwatch" {
   role       = aws_iam_role.ec2.name
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
@@ -37,6 +40,7 @@ resource "aws_iam_role_policy_attachment" "ssm" {
 resource "aws_iam_instance_profile" "ec2" {
   name = "${local.name_prefix}-ec2-profile"
   role = aws_iam_role.ec2.name
+  tags = { Name = "${local.name_prefix}-ec2-profile" }
 }
 
 resource "aws_instance" "web" {
@@ -68,7 +72,18 @@ resource "aws_instance" "web" {
     encrypted   = true
   }
 
+  volume_tags = {
+    Name        = "${local.name_prefix}-web-root"
+    Project     = var.project
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+
   tags = { Name = "${local.name_prefix}-web" }
+
+  lifecycle {
+    ignore_changes = [ami]
+  }
 
   depends_on = [
     aws_iam_role_policy_attachment.cloudwatch,

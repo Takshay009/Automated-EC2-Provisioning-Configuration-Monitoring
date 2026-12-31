@@ -45,6 +45,7 @@ resource "aws_security_group" "web" {
 
 resource "aws_vpc_security_group_ingress_rule" "http" {
   security_group_id = aws_security_group.web.id
+  description       = "Allow HTTP traffic to the web server"
   cidr_ipv4         = var.allowed_http_cidr
   from_port         = 80
   to_port           = 80
@@ -53,6 +54,7 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
 
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.web.id
+  description       = "Allow all outbound traffic"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
 }
