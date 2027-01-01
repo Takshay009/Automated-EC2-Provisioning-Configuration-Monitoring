@@ -87,3 +87,25 @@ variable "disk_threshold" {
     error_message = "disk_threshold must be between 1 and 100."
   }
 }
+
+variable "mem_threshold" {
+  type        = number
+  description = "Memory utilization alarm threshold percentage"
+  default     = 80
+
+  validation {
+    condition     = var.mem_threshold >= 1 && var.mem_threshold <= 100
+    error_message = "mem_threshold must be between 1 and 100."
+  }
+}
+
+variable "log_retention_days" {
+  type        = number
+  description = "Retention period in days for CloudWatch log groups"
+  default     = 14
+
+  validation {
+    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365], var.log_retention_days)
+    error_message = "log_retention_days must be a valid CloudWatch Logs retention period."
+  }
+}

@@ -34,3 +34,9 @@ variable "disk_threshold" {
   description = "Root disk utilization alarm threshold percentage"
   default     = 80
 }
+
+variable "mem_threshold" {
+  type        = number
+  description = "Memory utilization alarm threshold percentage"
+  default     = 80
+}

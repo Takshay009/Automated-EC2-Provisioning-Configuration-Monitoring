@@ -24,7 +24,7 @@ resource "aws_iam_role" "ec2" {
   tags = { Name = "${local.name_prefix}-ec2-role" }
 }
 
-# Permission 1: send metrics to CloudWatch (logs are not configured in user_data)
+# Permission 1: send metrics and logs to CloudWatch
 resource "aws_iam_role_policy_attachment" "cloudwatch" {
   role       = aws_iam_role.ec2.name
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
@@ -43,6 +43,19 @@ resource "aws_iam_instance_profile" "ec2" {
   tags = { Name = "${local.name_prefix}-ec2-profile" }
 }
 
+# Pre-create log groups before EC2 boots to enforce retention and avoid race conditions
+resource "aws_cloudwatch_log_group" "nginx_error" {
+  name              = "/ec2/${local.name_prefix}/nginx-error"
+  retention_in_days = var.log_retention_days
+  tags              = { Name = "${local.name_prefix}-nginx-error-logs" }
+}
+
+resource "aws_cloudwatch_log_group" "cloud_init" {
+  name              = "/ec2/${local.name_prefix}/cloud-init-output"
+  retention_in_days = var.log_retention_days
+  tags              = { Name = "${local.name_prefix}-cloud-init-logs" }
+}
+
 resource "aws_instance" "web" {
   ami                    = data.aws_ssm_parameter.al2023.value
   instance_type          = var.instance_type
@@ -53,8 +66,10 @@ resource "aws_instance" "web" {
 
   user_data = replace(
     templatefile("${path.module}/user_data.sh.tpl", {
-      project     = var.project
-      environment = var.environment
+      project               = var.project
+      environment           = var.environment
+      log_group_nginx_error = aws_cloudwatch_log_group.nginx_error.name
+      log_group_cloud_init  = aws_cloudwatch_log_group.cloud_init.name
     }),
     "\r\n",
     "\n"
@@ -88,5 +103,7 @@ resource "aws_instance" "web" {
   depends_on = [
     aws_iam_role_policy_attachment.cloudwatch,
     aws_iam_role_policy_attachment.ssm,
+    aws_cloudwatch_log_group.nginx_error,
+    aws_cloudwatch_log_group.cloud_init,
   ]
 }

@@ -13,6 +13,26 @@ systemctl enable --now nginx
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'JSON'
 {
   "agent": { "metrics_collection_interval": 60 },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/nginx/error.log",
+            "log_group_name": "${log_group_nginx_error}",
+            "log_stream_name": "{instance_id}",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/cloud-init-output.log",
+            "log_group_name": "${log_group_cloud_init}",
+            "log_stream_name": "{instance_id}",
+            "timezone": "UTC"
+          }
+        ]
+      }
+    }
+  },
   "metrics": {
     "append_dimensions": { "InstanceId": "$${aws:InstanceId}" },
     "aggregation_dimensions": [["InstanceId"]],
@@ -24,7 +44,13 @@ cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'JSON'
       },
       "mem": {
         "measurement": ["mem_used_percent"]
-      }
+      },
+      "procstat": [
+        {
+          "exe": "nginx",
+          "measurement": ["pid_count"]
+        }
+      ]
     }
   }
 }

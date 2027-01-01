@@ -29,3 +29,9 @@ variable "root_volume_size" {
   description = "Encrypted gp3 root volume size in GiB"
   default     = 8
 }
+
+variable "log_retention_days" {
+  type        = number
+  description = "Retention period in days for CloudWatch log groups"
+  default     = 14
+}

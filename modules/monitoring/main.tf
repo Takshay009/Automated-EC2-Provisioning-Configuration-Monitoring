@@ -46,6 +46,42 @@ resource "aws_cloudwatch_metric_alarm" "disk_high" {
   ok_actions          = [aws_sns_topic.alerts.arn]
 }
 
+resource "aws_cloudwatch_metric_alarm" "mem_high" {
+  alarm_name          = "${local.name_prefix}-mem-high"
+  alarm_description   = "Memory above ${var.mem_threshold}% used for 2 minutes"
+  namespace           = "CWAgent"
+  metric_name         = "mem_used_percent"
+  dimensions          = { InstanceId = var.instance_id }
+  statistic           = "Average"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = var.mem_threshold
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "nginx_down" {
+  alarm_name        = "${local.name_prefix}-nginx-down"
+  alarm_description = "No running nginx process detected for 2 minutes"
+  namespace         = "CWAgent"
+  metric_name       = "procstat_lookup_pid_count"
+  dimensions = {
+    InstanceId = var.instance_id
+    exe        = "nginx"
+    pid_finder = "native"
+  }
+  statistic           = "Minimum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
 resource "aws_cloudwatch_metric_alarm" "status_check" {
   alarm_name          = "${local.name_prefix}-status-check-failed"
   alarm_description   = "EC2 status check failed"
@@ -113,6 +149,17 @@ resource "aws_cloudwatch_dashboard" "main" {
           period  = 60
           view    = "timeSeries"
           metrics = [["CWAgent", "mem_used_percent", "InstanceId", var.instance_id]]
+        }
+      },
+      {
+        type = "metric", x = 0, y = 12, width = 24, height = 6
+        properties = {
+          title   = "Nginx running processes"
+          region  = var.region
+          stat    = "Minimum"
+          period  = 60
+          view    = "timeSeries"
+          metrics = [["CWAgent", "procstat_lookup_pid_count", "InstanceId", var.instance_id, "exe", "nginx", "pid_finder", "native"]]
         }
       }
     ]
