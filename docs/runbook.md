@@ -94,7 +94,8 @@ Check free space first (`df -h /`). Never fill the 8 GiB root volume to 100%, be
 ## Drift Check
 
 ```powershell
-terraform plan -detailed-exitcode
+terraform workspace select dev
+terraform plan -detailed-exitcode -var-file=envs/dev.tfvars
 echo "Exit code: $LASTEXITCODE"
 ```
 
@@ -124,6 +125,7 @@ Because `aws_instance.web` sets `lifecycle { ignore_changes = [ami] }`, new Amaz
 - **Encrypted storage**: Root EBS volume is encrypted `gp3`.
 - **Tagging**: `provider.aws.default_tags` applies `Project`, `Environment`, and `ManagedBy = "terraform"` to supported resources; compute, network, IAM, and log group resources also include `Name` tags.
 - **No secrets or state in Git**: `.gitignore` excludes `.terraform/`, `*.tfstate`, `*.tfstate.*`, and `*.tfvars` (only `*.tfvars.example` is tracked). `alert_email` is marked `sensitive = true`.
+- **Workspace safety**: `aws_instance.web` enforces `terraform.workspace == var.environment` via `lifecycle.precondition`. Always pass `-var-file=envs/<env>.tfvars` and avoid auto-loaded `terraform.tfvars`.
 - **Dev-only defaults**: HTTP port 80 is open to `0.0.0.0/0` without TLS and egress is unrestricted; restrict `allowed_http_cidr` and add HTTPS before production use. `aws_sns_topic.alerts` does not configure KMS encryption at rest.
 - **Missing data behavior**: Alarms use `treat_missing_data = "notBreaching"` to prevent false alerts while CloudWatch Agent installs at boot; tradeoff is that silent agent failure will not trigger `disk_high`, `mem_high`, or `nginx_down`.
 - **Logs**: Log groups (`/ec2/<project>-<env>/nginx-error` and `/ec2/<project>-<env>/cloud-init-output`) are pre-created in `modules/compute` before EC2 boots so retention (`var.log_retention_days`, default `14`) is enforced without race conditions and `terraform destroy` removes them cleanly.

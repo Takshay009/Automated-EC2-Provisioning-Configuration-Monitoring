@@ -27,7 +27,7 @@ Amazon SNS topic -> Email notification
 - `modules/network` — VPC, public subnet, internet gateway, public route table, and security group (HTTP :80 in, no SSH).
 - `modules/compute` — Latest AL2023 AMI lookup, IAM role/instance profile (SSM + CloudWatch Agent), pre-created CloudWatch log groups, encrypted `gp3` EC2 instance, and `user_data.sh.tpl` bootstrap.
 - `modules/monitoring` — SNS topic + email subscription, 5 CloudWatch metric alarms, and 5-widget CloudWatch dashboard.
-- `envs/dev.tfvars.example`, `envs/prod.tfvars.example` — Environment variable templates (copy to gitignored `*.tfvars`).
+- `envs/dev.tfvars.example`, `envs/prod.tfvars.example` — Environment variable templates (copy to gitignored `envs/<env>.tfvars`; do not use auto-loaded `terraform.tfvars`).
 - `.tflint.hcl`, `.github/workflows/terraform-ci.yml` — Lint config and GitHub Actions CI (`fmt`, `validate`, `tflint`, Trivy).
 - [`docs/runbook.md`](docs/runbook.md) — Alarms, test procedures, drift check, troubleshooting, and security/cost notes.
 - [`docs/kpi-results.md`](docs/kpi-results.md) — Measured KPIs and verification evidence index.
@@ -42,27 +42,29 @@ Amazon SNS topic -> Email notification
 
 ## Quick Setup
 
-1. Copy the example variables file and set `environment` and `alert_email`:
+1. Copy the example variables file for your target environment (do **not** use `terraform.tfvars`, because Terraform auto-loads it into every workspace):
 
    ```powershell
-   Copy-Item envs/dev.tfvars.example terraform.tfvars
+   Copy-Item envs/dev.tfvars.example envs/dev.tfvars
    ```
 
-2. Initialize, preview, and apply:
+   Edit `envs/dev.tfvars` and set `alert_email`.
+
+2. Initialize, select or create the matching workspace, preview, and apply:
 
    ```powershell
    terraform init
-   terraform plan
-   terraform apply
+   terraform workspace select -or-create dev
+   terraform plan -var-file=envs/dev.tfvars
+   terraform apply -var-file=envs/dev.tfvars
    ```
 
-   For isolated multi-environment local states (`dev` vs `prod`), use Terraform workspaces:
+   For `prod`, switch to the `prod` workspace first (a `lifecycle.precondition` on `aws_instance.web` blocks mismatched workspace/environment runs):
 
    ```powershell
-   terraform workspace new dev
-   terraform apply -var-file=envs/dev.tfvars
-
-   terraform workspace new prod
+   Copy-Item envs/prod.tfvars.example envs/prod.tfvars
+   terraform workspace select -or-create prod
+   terraform plan -var-file=envs/prod.tfvars
    terraform apply -var-file=envs/prod.tfvars
    ```
 
@@ -91,7 +93,8 @@ Measured on `dev` (`ap-south-1`, `t3.micro`, instance `i-0f3fbfd49088ff9ac`):
 ## Tear Down
 
 ```powershell
-terraform destroy
+terraform workspace select dev
+terraform destroy -var-file=envs/dev.tfvars
 ```
 
 Confirm in AWS Console (`ap-south-1`) that the EC2 instance is **Terminated** and the VPC, dashboard, all 5 alarms, both log groups, SNS topic, and IAM role are deleted.

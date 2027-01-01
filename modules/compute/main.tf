@@ -98,6 +98,11 @@ resource "aws_instance" "web" {
 
   lifecycle {
     ignore_changes = [ami]
+
+    precondition {
+      condition     = terraform.workspace == var.environment
+      error_message = "Terraform workspace '${terraform.workspace}' must match var.environment '${var.environment}'. Select or create the matching workspace first (for example: terraform workspace select -or-create ${var.environment})."
+    }
   }
 
   depends_on = [
