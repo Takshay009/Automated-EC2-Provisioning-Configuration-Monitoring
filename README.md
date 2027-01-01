@@ -13,20 +13,21 @@ VPC (10.0.0.0/16) -> Public Subnet (10.0.1.0/24) -> IGW + Route Table
        v
 EC2 (Amazon Linux 2023, t3.micro, IMDSv2, encrypted gp3, SSM access)
   |-- nginx (bootstrapped via user_data.sh.tpl)
+  |-- systemd timer (HTTP health check every 60s -> Custom/EC2Web)
   |-- CloudWatch Agent (disk, mem, nginx pid_count + nginx/cloud-init logs)
        |
        v
-Amazon CloudWatch (detailed 1-min metrics, 2 log groups, 5-widget dashboard, 5 alarms)
+Amazon CloudWatch (detailed 1-min metrics, 2 log groups, 6-widget dashboard, 7 alarms)
        |
        v
-Amazon SNS topic -> Email notification
+Amazon SNS topic -> Email notification (+ EC2 recover/reboot actions)
 ```
 
 ## Project Layout
 
 - `modules/network` — VPC, public subnet, internet gateway, public route table, and security group (HTTP :80 in, no SSH).
 - `modules/compute` — Latest AL2023 AMI lookup, IAM role/instance profile (SSM + CloudWatch Agent), pre-created CloudWatch log groups, encrypted `gp3` EC2 instance, and `user_data.sh.tpl` bootstrap.
-- `modules/monitoring` — SNS topic + email subscription, 5 CloudWatch metric alarms, and 5-widget CloudWatch dashboard.
+- `modules/monitoring` — SNS topic + email subscription, 7 CloudWatch metric alarms (including EC2 recover/reboot actions), and 6-widget CloudWatch dashboard.
 - `envs/dev.tfvars.example`, `envs/prod.tfvars.example` — Environment variable templates (copy to gitignored `envs/<env>.tfvars`; do not use auto-loaded `terraform.tfvars`).
 - `.tflint.hcl`, `.github/workflows/terraform-ci.yml` — Lint config and GitHub Actions CI (`fmt`, `validate`, `tflint`, Trivy).
 - [`docs/runbook.md`](docs/runbook.md) — Alarms, test procedures, drift check, troubleshooting, and security/cost notes.
@@ -88,7 +89,7 @@ Measured on `dev` (`ap-south-1`, `t3.micro`, instance `i-0f3fbfd49088ff9ac`):
 | Configuration Drift Incidents | **0** (exit code `0`) | Verified with `terraform plan -detailed-exitcode`. |
 | Resource Utilization | CPU: `0.69%–0.77%` idle (`41.41%` boot, `99.65%–100%` load)<br>Disk (`/`): `23.295%`<br>Memory: `23.4%–25.36%`<br>Network: `6.86–15.11 KB` idle (`~3.225 MB` peak) | Observed on CloudWatch dashboard and alarm graphs. |
 
-`mem_high`, `nginx_down`, and CloudWatch Logs shipping are not yet verified in a live AWS run.
+`mem_high`, `nginx_down`, `http_health`, CloudWatch Logs shipping, and EC2 recover/reboot actions are **configured, not verified** in a live AWS run.
 
 ## Tear Down
 
@@ -97,4 +98,4 @@ terraform workspace select dev
 terraform destroy -var-file=envs/dev.tfvars
 ```
 
-Confirm in AWS Console (`ap-south-1`) that the EC2 instance is **Terminated** and the VPC, dashboard, all 5 alarms, both log groups, SNS topic, and IAM role are deleted.
+Confirm in AWS Console (`ap-south-1`) that the EC2 instance is **Terminated** and the VPC, dashboard, all 7 alarms, both log groups, SNS topic, and IAM role are deleted.

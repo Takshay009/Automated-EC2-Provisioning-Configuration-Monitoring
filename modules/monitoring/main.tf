@@ -77,16 +77,32 @@ resource "aws_cloudwatch_metric_alarm" "nginx_down" {
   evaluation_periods  = 2
   threshold           = 1
   comparison_operator = "LessThanThreshold"
-  treat_missing_data  = "notBreaching"
+  treat_missing_data  = "breaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
   ok_actions          = [aws_sns_topic.alerts.arn]
 }
 
-resource "aws_cloudwatch_metric_alarm" "status_check" {
-  alarm_name          = "${local.name_prefix}-status-check-failed"
-  alarm_description   = "EC2 status check failed"
+resource "aws_cloudwatch_metric_alarm" "http_health" {
+  alarm_name          = "${local.name_prefix}-http-health-failed"
+  alarm_description   = "Local HTTP check on port 80 did not return 200 for 2 minutes"
+  namespace           = "Custom/EC2Web"
+  metric_name         = "HttpHealthCheck"
+  dimensions          = { InstanceId = var.instance_id }
+  statistic           = "Minimum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "status_check_system" {
+  alarm_name          = "${local.name_prefix}-status-check-system"
+  alarm_description   = "EC2 system status check failed; triggers automatic EC2 recover action"
   namespace           = "AWS/EC2"
-  metric_name         = "StatusCheckFailed"
+  metric_name         = "StatusCheckFailed_System"
   dimensions          = { InstanceId = var.instance_id }
   statistic           = "Maximum"
   period              = 60
@@ -94,8 +110,30 @@ resource "aws_cloudwatch_metric_alarm" "status_check" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = [aws_sns_topic.alerts.arn]
-  ok_actions          = [aws_sns_topic.alerts.arn]
+  alarm_actions = [
+    aws_sns_topic.alerts.arn,
+    "arn:aws:automate:${var.region}:ec2:recover",
+  ]
+  ok_actions = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "status_check_instance" {
+  alarm_name          = "${local.name_prefix}-status-check-instance"
+  alarm_description   = "EC2 instance status check failed; triggers automatic EC2 reboot action"
+  namespace           = "AWS/EC2"
+  metric_name         = "StatusCheckFailed_Instance"
+  dimensions          = { InstanceId = var.instance_id }
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions = [
+    aws_sns_topic.alerts.arn,
+    "arn:aws:automate:${var.region}:ec2:reboot",
+  ]
+  ok_actions = [aws_sns_topic.alerts.arn]
 }
 
 # ---------- Dashboard ----------
@@ -152,7 +190,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         }
       },
       {
-        type = "metric", x = 0, y = 12, width = 24, height = 6
+        type = "metric", x = 0, y = 12, width = 12, height = 6
         properties = {
           title   = "Nginx running processes"
           region  = var.region
@@ -160,6 +198,17 @@ resource "aws_cloudwatch_dashboard" "main" {
           period  = 60
           view    = "timeSeries"
           metrics = [["CWAgent", "procstat_lookup_pid_count", "InstanceId", var.instance_id, "exe", "nginx", "pid_finder", "native"]]
+        }
+      },
+      {
+        type = "metric", x = 12, y = 12, width = 12, height = 6
+        properties = {
+          title   = "HTTP health check (1 = 200 OK, 0 = fail)"
+          region  = var.region
+          stat    = "Minimum"
+          period  = 60
+          view    = "timeSeries"
+          metrics = [["Custom/EC2Web", "HttpHealthCheck", "InstanceId", var.instance_id]]
         }
       }
     ]
