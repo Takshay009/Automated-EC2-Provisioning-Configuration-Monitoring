@@ -1,0 +1,12 @@
+# Intentional dev/demo exceptions for Trivy IaC misconfiguration scan (CRITICAL,HIGH).
+# Remove each exception before promoting to production.
+
+# Public HTTP (port 80) ingress defaults to 0.0.0.0/0 so the demo web page is reachable without an ALB/domain.
+# Prod deployments override allowed_http_cidr in envs/prod.tfvars.
+AVD-AWS-0107
+
+# Unrestricted outbound egress allows EC2 in a public subnet to reach SSM, CloudWatch, and dnf mirrors without VPC endpoints/NAT.
+AVD-AWS-0104
+
+# SNS topic skips customer-managed KMS encryption to avoid CMK cost/policy complexity for a dev alarm notification demo.
+AVD-AWS-0095
